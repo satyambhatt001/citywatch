@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+node_modules/
+dist/
+models/
+vision/videos/*
+!vision/videos/.gitkeep
+*.pt
+.pytest_cache/
