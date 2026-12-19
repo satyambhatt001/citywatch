@@ -12,10 +12,10 @@ Anomaly: each metric is compared with its own exponentially weighted baseline fo
 a z-score >= threshold on count or speed (after warm-up) flags the frame.
 
 Usage
-  python crowd_monitor.py --video sample.mp4 --camera CAM-E1               # print JSON lines
-  python crowd_monitor.py --video sample.mp4 --camera CAM-E1 --kafka localhost:9094
-  python crowd_monitor.py --video 0 --camera CAM-A1 --show                  # webcam, live window
-  python crowd_monitor.py --video sample.mp4 --camera CAM-E1 --out annotated.mp4
+  python crowd_monitor.py --video sample.mp4 --camera CAM-M               # print JSON lines
+  python crowd_monitor.py --video sample.mp4 --camera CAM-M --kafka localhost:9094
+  python crowd_monitor.py --video 0 --camera CAM-L --show                  # webcam, live window
+  python crowd_monitor.py --video sample.mp4 --camera CAM-M --out annotated.mp4
   python crowd_monitor.py --model runs/crowd/yolov8s-crowdhuman/weights/best.pt ...   # fine-tuned weights
 
 Anomaly settings default to monitor_tuned.json (written by tune_monitor.py) when present.
@@ -38,11 +38,20 @@ import numpy as np
 
 # camera -> (area_id, cell_id, lat, lon); keep in sync with backend/app/city.py
 CAMERAS = {
-    "CAM-A1": ("A", "r1c1", 18.545, 73.815),
-    "CAM-A2": ("A", "r2c3", 18.535, 73.835),
-    "CAM-E1": ("E", "r5c5", 18.505, 73.855),
-    "CAM-E2": ("E", "r6c4", 18.495, 73.845),
-    "CAM-D1": ("D", "r5c1", 18.505, 73.815),
+    "CAM-A": ("A", "r1c1", 18.630, 73.750),  # Punawale
+    "CAM-B": ("B", "r0c2", 18.650, 73.770),  # Akurdi station
+    "CAM-C": ("C", "r1c3", 18.630, 73.790),  # Chinchwad station
+    "CAM-D": ("D", "r1c4", 18.630, 73.810),  # Pimpri chowk
+    "CAM-E": ("E", "r1c6", 18.630, 73.850),  # Bhosari MIDC
+    "CAM-F": ("F", "r3c1", 18.590, 73.750),  # Hinjewadi Phase 1
+    "CAM-G": ("G", "r3c4", 18.590, 73.810),  # Pimple Saudagar
+    "CAM-H": ("H", "r5c4", 18.550, 73.810),  # Aundh
+    "CAM-I": ("I", "r5c8", 18.550, 73.890),  # Yerwada
+    "CAM-J": ("J", "r7c4", 18.510, 73.810),  # Kothrud depot
+    "CAM-K": ("K", "r6c6", 18.530, 73.850),  # Shivajinagar
+    "CAM-L": ("L", "r7c6", 18.510, 73.850),  # Laxmi Road
+    "CAM-M": ("M", "r6c7", 18.530, 73.870),  # Pune Station
+    "CAM-N": ("N", "r7c8", 18.510, 73.890),  # MG Road, Camp
 }
 
 
@@ -104,7 +113,7 @@ def main() -> None:
     td = tuned_defaults()
     ap = argparse.ArgumentParser()
     ap.add_argument("--video", required=True, help="path/URL to video, or webcam index like 0")
-    ap.add_argument("--camera", default="CAM-E1", choices=list(CAMERAS))
+    ap.add_argument("--camera", default="CAM-L", choices=list(CAMERAS))
     ap.add_argument("--model", default="yolov8n.pt")
     ap.add_argument("--fps", type=float, default=2.0, help="frames analysed per second of video")
     ap.add_argument("--conf", type=float, default=0.35)

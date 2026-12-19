@@ -45,7 +45,7 @@ def main() -> None:
     ap.add_argument("--tick", type=float, default=20.0, help="seconds between live emissions")
     ap.add_argument("--speed", type=float, default=1.0,
                     help="live event-rate multiplier; 1 = realistic. >1 compresses time (demo) and will trigger spikes")
-    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--seed", type=int, default=None, help="fix to reproduce a run; default rotates which localities get the planted episodes")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
@@ -72,8 +72,9 @@ def main() -> None:
         p.flush()
         log.info("backfilled %d incidents, %d events, %d crowd readings, %d posts", len(incidents), len(events), len(crowd), len(news))
 
-    rng = np.random.default_rng(args.seed + 1)
-    scen = default_scenarios(now)
+    h_scen = h["scenarios"] if args.backfill_days else None
+    rng = np.random.default_rng(None if args.seed is None else args.seed + 1)
+    scen = [x for x in (h_scen or default_scenarios(now, rng)) if x.end > now]  # keep the same live episodes as the backfill
     for s in scen:
         if s.event:
             send(TOPIC_EVENTS, s.event["id"], s.event)

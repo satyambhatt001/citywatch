@@ -7,9 +7,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-CENTER_LAT, CENTER_LON = 18.52, 73.85  # fictional city laid over a real map for context
-CELL_DEG = 0.01  # ~1.1 km
-ROWS, COLS = 8, 10
+CITY = "Pune"
+# 9 x 9 grid of ~2.2 km cells covering 18.48-18.66 N, 73.72-73.90 E: Ravet/Akurdi in the
+# north-west down to Kothrud/Camp in the south. Row 0 = north, col 0 = west.
+CENTER_LAT, CENTER_LON = 18.57, 73.81
+CELL_DEG = 0.02
+ROWS, COLS = 9, 9
 
 INCIDENT_TYPES = ["theft", "assault", "vandalism", "burglary", "vehicle_theft", "disturbance", "fraud"]
 
@@ -18,23 +21,41 @@ INCIDENT_TYPES = ["theft", "assault", "vandalism", "burglary", "vehicle_theft", 
 class Area:
     id: str
     name: str
-    profile: str  # commercial | riverside | tech | university | transit | residential
+    profile: str  # commercial | riverside | tech | university | transit | residential | industrial
     rows: tuple[int, int]  # inclusive row range
     cols: tuple[int, int]  # inclusive col range
     base_rate: float  # expected incidents per cell per hour (before time-of-day shaping)
+    landmark: str = ""
+    cam: tuple[int, int] = (0, 0)  # cell of this area's CCTV camera (its busiest spot)
 
     @property
     def cells(self) -> list[tuple[int, int]]:
         return [(r, c) for r in range(self.rows[0], self.rows[1] + 1) for c in range(self.cols[0], self.cols[1] + 1)]
 
 
+# 14 real Pune / Pimpri-Chinchwad localities, each placed where it actually lies on the grid.
+#        c0 c1 | c2 c3 | c4 c5 | c6 c7 c8
+#   r0   A  A  | B  B  | B  B  | E  E  E      A Ravet-Punawale   B Akurdi-Nigdi   E Bhosari
+#   r1-2 A  A  | C  C  | D  D  | E  E  E      C Chinchwad        D Pimpri
+#   r3   F  F  F  G  G  G     | I  I  I      F Hinjewadi-Wakad  G Pimple Saudagar I Yerwada
+#   r4-5 F  F  F  H  H  H     | I  I  I      H Aundh-Baner
+#   r6   J  J  J  J  J  K  K  | M  M          J Kothrud  K Shivajinagar  M Pune Station
+#   r7-8 J  J  J  J  J  L  L  | N  N          L Peth Area  N Camp
 AREAS: list[Area] = [
-    Area("A", "Old Market", "commercial", (0, 3), (0, 3), 0.060),
-    Area("B", "Riverside", "riverside", (0, 3), (4, 6), 0.040),
-    Area("C", "Tech Park", "tech", (0, 3), (7, 9), 0.025),
-    Area("D", "University", "university", (4, 7), (0, 3), 0.035),
-    Area("E", "Station Road", "transit", (4, 7), (4, 6), 0.055),
-    Area("F", "Hillview", "residential", (4, 7), (7, 9), 0.020),
+    Area("A", "Ravet-Punawale", "residential", (0, 2), (0, 1), 0.05, "Punawale", (1, 1)),
+    Area("B", "Akurdi-Nigdi", "university", (0, 0), (2, 5), 0.09, "Akurdi station", (0, 2)),
+    Area("C", "Chinchwad", "commercial", (1, 2), (2, 3), 0.15, "Chinchwad station", (1, 3)),
+    Area("D", "Pimpri", "commercial", (1, 2), (4, 5), 0.15, "Pimpri chowk", (1, 4)),
+    Area("E", "Bhosari", "industrial", (0, 2), (6, 8), 0.06, "Bhosari MIDC", (1, 6)),
+    Area("F", "Hinjewadi-Wakad", "tech", (3, 5), (0, 2), 0.06, "Hinjewadi Phase 1", (3, 1)),
+    Area("G", "Pimple Saudagar", "residential", (3, 3), (3, 5), 0.06, "Pimple Saudagar", (3, 4)),
+    Area("H", "Aundh-Baner", "riverside", (4, 5), (3, 5), 0.07, "Aundh", (5, 4)),
+    Area("I", "Yerwada", "transit", (3, 5), (6, 8), 0.07, "Yerwada", (5, 8)),
+    Area("J", "Kothrud", "residential", (6, 8), (0, 4), 0.05, "Kothrud depot", (7, 4)),
+    Area("K", "Shivajinagar", "university", (6, 6), (5, 6), 0.12, "Shivajinagar", (6, 6)),
+    Area("L", "Peth Area", "commercial", (7, 8), (5, 6), 0.16, "Laxmi Road", (7, 6)),
+    Area("M", "Pune Station", "transit", (6, 6), (7, 8), 0.16, "Pune Station", (6, 7)),
+    Area("N", "Camp", "commercial", (7, 8), (7, 8), 0.12, "MG Road", (7, 8)),
 ]
 AREA_BY_ID = {a.id: a for a in AREAS}
 
@@ -46,15 +67,28 @@ TYPE_WEIGHTS = {
     "university": [3, 1, 2, 1, 1, 3, 1],
     "transit": [5, 2, 1, 0.5, 2, 3, 1],
     "residential": [1, 0.5, 1, 4, 2, 0.5, 1],
+    "industrial": [2, 1, 1, 2, 4, 1, 1],
 }
 
-# CCTV cameras for the crowd-anomaly module, each pinned to a cell
-CAMERAS = {
-    "CAM-A1": (1, 1),
-    "CAM-A2": (2, 3),
-    "CAM-E1": (5, 5),
-    "CAM-E2": (6, 4),
-    "CAM-D1": (5, 1),
+# One CCTV camera per area, at its busiest spot
+CAMERAS = {f"CAM-{a.id}": a.cam for a in AREAS}
+
+# Landmarks the investigator understands ("why is Laxmi Road flagged?")
+ALIASES = {
+    "A": ["ravet", "punawale", "tathawade"],
+    "B": ["akurdi", "nigdi", "pradhikaran", "bhakti shakti"],
+    "C": ["chinchwad", "chapekar chowk", "thergaon"],
+    "D": ["pimpri", "sant tukaram nagar", "ycm"],
+    "E": ["bhosari", "dighi", "moshi", "landewadi"],
+    "F": ["hinjewadi", "wakad", "bhumkar chowk", "maan"],
+    "G": ["pimple saudagar", "kasarwadi", "rahatani"],
+    "H": ["aundh", "baner", "pashan", "iti road"],
+    "I": ["yerwada", "vishrantwadi", "airport road", "kalyani nagar"],
+    "J": ["kothrud", "karve nagar", "bavdhan", "warje", "paud road"],
+    "K": ["shivajinagar", "model colony", "fc road", "jm road", "sangamwadi"],
+    "L": ["peth", "mandai", "laxmi road", "tulsi baug", "swargate", "kasba", "dagdusheth"],
+    "M": ["pune station", "koregaon park", "bund garden", "dhole patil"],
+    "N": ["camp", "mg road", "east street", "wanowrie"],
 }
 
 
@@ -106,6 +140,8 @@ def hour_multiplier(profile: str, hour: int) -> float:
         return 0.3 + 1.6 * bump(19, 3)
     if profile == "transit":
         return 0.3 + 1.2 * bump(8.5, 1.5) + 1.4 * bump(18.5, 2)
+    if profile == "industrial":
+        return 0.3 + 1.0 * bump(9, 2) + 1.0 * bump(19, 2) + 0.5 * bump(2, 2)  # shift changes
     if profile == "residential":
         return 0.4 + 1.3 * bump(13, 3) + 0.6 * bump(2, 2)
     if profile == "university":
@@ -116,7 +152,7 @@ def hour_multiplier(profile: str, hour: int) -> float:
 
 
 def resolve_area(text: str) -> Area | None:
-    """Find an area mentioned in free text: 'Area A', 'area e', or by name ('Old Market')."""
+    """Find an area mentioned in free text: 'Area A', a name ('Kothrud') or a landmark ('Laxmi Road')."""
     import re
 
     t = text.lower()
@@ -126,4 +162,8 @@ def resolve_area(text: str) -> Area | None:
     for a in AREAS:
         if a.name.lower() in t:
             return a
+    pairs = sorted(((w, aid) for aid, ws in ALIASES.items() for w in ws), key=lambda p: -len(p[0]))
+    for w, aid in pairs:  # longest landmark first, so "pimple saudagar" beats "pimpri"
+        if re.search(rf"\b{re.escape(w)}\b", t):
+            return AREA_BY_ID[aid]
     return None

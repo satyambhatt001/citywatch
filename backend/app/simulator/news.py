@@ -23,14 +23,23 @@ from app import city
 LABELS = ["neutral", "civic_complaint", "event_info", "crime_concern", "unrest"]
 
 PLACES = {
-    "A": ["Mandai market", "Tulsi Baug", "Laxmi Road", "the old bus stand", "Kasba Peth"],
-    "B": ["the river walk", "Sangam bridge", "Ghat road", "the boat club"],
-    "C": ["Tech Park gate 2", "the IT corridor", "Cyber Tower", "the food court"],
-    "D": ["University circle", "the hostel road", "Fergusson gate", "the library chowk"],
-    "E": ["Station Road", "the railway station", "the bus depot", "Platform 1 exit", "the ticket counters"],
-    "F": ["Hillview society", "the hill temple road", "Green Acres", "the park lane"],
+    "A": ["Punawale", "Ravet", "Tathawade", "the Ravet BRTS stop"],
+    "B": ["Akurdi station", "Nigdi", "Pradhikaran", "Bhakti Shakti chowk"],
+    "C": ["Chinchwad station", "Chapekar chowk", "Thergaon", "Chinchwad gaon"],
+    "D": ["Pimpri chowk", "Pimpri market", "Sant Tukaram Nagar", "Pimpri bus stop"],
+    "E": ["Bhosari MIDC", "Dighi", "Landewadi", "Moshi"],
+    "F": ["Hinjewadi Phase 1", "Wakad", "Bhumkar chowk", "Shivaji chowk Hinjewadi"],
+    "G": ["Pimple Saudagar", "Kasarwadi", "Rahatani", "Kunal Icon road"],
+    "H": ["Aundh", "Baner", "Pashan", "ITI Road"],
+    "I": ["Yerwada", "Vishrantwadi", "Airport Road", "Kalyani Nagar"],
+    "J": ["Kothrud", "Karve Nagar", "Bavdhan", "Warje", "Paud Road"],
+    "K": ["Shivajinagar", "Model Colony", "FC Road", "JM Road", "Sangamwadi"],
+    "L": ["Mandai", "Tulsi Baug", "Laxmi Road", "Swargate", "Kasba Peth", "Dagdusheth temple"],
+    "M": ["Pune Station", "Koregaon Park", "Bund Garden", "Dhole Patil Road"],
+    "N": ["Camp", "MG Road", "East Street", "Wanowrie"],
 }
-ROADS = ["FC Road", "JM Road", "MG Road", "the ring road", "Station Road", "the flyover", "Nagar Road"]
+ROADS = ["FC Road", "JM Road", "Karve Road", "Satara Road", "Nagar Road", "Tilak Road", "Ganeshkhind Road", "Paud Road",
+         "the old Mumbai-Pune highway", "Aundh-Ravet BRTS road", "Nashik Phata", "Hinjewadi-Wakad road", "Telco Road"]
 
 # Each label = sentence frames x topic vocabulary. Frames carry the phrasing, {x} carries the topic.
 # The held-out split is over FRAMES, so test posts share topic words with training data but are
@@ -42,12 +51,12 @@ V = {
     "civic_complaint": ["potholes", "uncollected garbage", "broken streetlights", "the delayed water tanker",
                         "blocked drainage", "sewage overflow", "a broken footpath", "late-night construction noise",
                         "low water pressure", "stray cattle on the road", "the open manhole"],
-    "event_info": ["the night festival", "the food carnival", "the music fest", "the trade expo", "a concert",
-                   "the cultural evening", "the street food fair", "the marathon"],
+    "event_info": ["the night market", "the Ganeshotsav pandal", "Sawai Gandharva", "the Pune Marathon", "a concert",
+                   "the Diwali shopping rush", "the street food fair", "Pune Festival"],
     "crime_concern": ["phone snatching", "chain snatching", "bike theft", "pickpocketing", "bag lifting",
                       "a house break-in", "car battery theft", "an ATM skimming scam", "eve teasing", "a fake QR code scam"],
-    "unrest": ["the fare hike protest", "a road blockade", "the bandh call", "the agitation", "a protest march",
-               "the sit-in", "clashes between protesters and traders", "the dharna"],
+    "unrest": ["the bus fare hike protest", "a road blockade", "the Pune bandh call", "the agitation", "a protest march",
+               "the rasta roko", "clashes between protesters and traders", "the dharna"],
 }
 F = {
     "neutral": ["Good to see {x} near {place} this week", "{x} at {place} draws a big crowd of families",
@@ -75,7 +84,7 @@ F = {
 }
 EVENTS = ["the night festival", "the food carnival", "the music fest", "the book fair", "the trade expo"]
 PREFIX = ["", "", "", "BREAKING: ", "Update: ", "Local: ", "PSA: "]
-SUFFIX = ["", "", "", " #Pune", " #{tag}", " (photos)", " - via residents' group"]
+SUFFIX = ["", "", "", " #Pune", " #PuneNews", " #{tag}", " (photos)", " - via residents' group"]
 
 # rate of background posts per area per hour, and its label mix
 BASE_RATE = 0.7

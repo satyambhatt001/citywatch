@@ -3,9 +3,11 @@
 Produces realistic-looking incident, event and crowd streams with *planted* patterns so the
 platform has something real to find:
 
-* An organised theft spike in Area A tied to a night-market event, with a handful of
+* An organised theft spike in a commercial locality, tied to a night market, with a handful of
   recurring vehicles and one group showing up across many incidents (graph should surface them).
-* A protest at Station Road (Area E) that raises disturbances and crowd density.
+* A bus-fare protest at a transit or university locality that raises disturbances and crowd density.
+Which localities get these episodes rotates with the seed. All names of people, groups and
+vehicles are invented; no real organisation is named in any episode.
 
 All entity IDs are pseudonymous. There is no real person data anywhere in this project.
 """
@@ -37,13 +39,20 @@ class Scenario:
         return self.start <= ts < self.end
 
 
-def default_scenarios(now: datetime) -> list[Scenario]:
+def default_scenarios(now: datetime, rng: np.random.Generator | None = None) -> list[Scenario]:
+    """The two 'live' episodes. WHERE they happen rotates with the seed, so no real locality is
+    permanently cast as the trouble spot, and the system has to find the episode rather than
+    relying on a hard-coded answer."""
+    rng = rng or np.random.default_rng()
+    pick = lambda profiles: city.AREAS[int(rng.choice([i for i, a in enumerate(city.AREAS) if a.profile in profiles]))]  # noqa: E731
+    market = pick({"commercial"})
+    protest = pick({"transit", "university"})
     market_start = now - timedelta(hours=36)
     protest_start = now - timedelta(hours=5)
     return [
         Scenario(
             name="organised-theft-night-market",
-            area_id="A",
+            area_id=market.id,
             start=market_start,
             end=now + timedelta(days=3),
             rate_mult=3.2,
@@ -56,10 +65,10 @@ def default_scenarios(now: datetime) -> list[Scenario]:
             entity_prob=0.55,
             event={
                 "id": "EVT-NIGHTMARKET",
-                "name": "Old Market Night Festival",
+                "name": f"{market.landmark} night market",
                 "kind": "festival",
-                "area_id": "A",
-                "cell": (1, 2),
+                "area_id": market.id,
+                "cell": market.cam,
                 "start": market_start.isoformat(),
                 "end": (now + timedelta(days=3)).isoformat(),
                 "expected_crowd": 8000,
@@ -67,20 +76,20 @@ def default_scenarios(now: datetime) -> list[Scenario]:
             crowd_mult=1.8,
         ),
         Scenario(
-            name="station-road-protest",
-            area_id="E",
+            name="fare-protest",
+            area_id=protest.id,
             start=protest_start,
             end=now + timedelta(hours=10),
-            rate_mult=2.0,
+            rate_mult=3.0,
             type_boost={"disturbance": 5.0, "vandalism": 2.0},
             recurring_entities=[{"id": "GRP-12", "kind": "group"}],
             entity_prob=0.35,
             event={
-                "id": "EVT-PROTEST-E",
-                "name": "Station Road fare protest",
+                "id": "EVT-PROTEST",
+                "name": f"Bus fare protest, {protest.landmark}",
                 "kind": "protest",
-                "area_id": "E",
-                "cell": (5, 5),
+                "area_id": protest.id,
+                "cell": protest.cam,
                 "start": protest_start.isoformat(),
                 "end": (now + timedelta(hours=10)).isoformat(),
                 "expected_crowd": 3000,
@@ -184,6 +193,8 @@ def historic_scenarios(now: datetime, days: int, rng: np.random.Generator) -> li
     """Past episodes (spikes, events) scattered through the backfill so the risk model has
     examples of what precedes an elevated period. Each episode has its own recurring actors."""
     out = []
+    if days < 6:  # too short for past episodes
+        return out
     kinds = [
         ("theft-ring", {"theft": 3.0, "vehicle_theft": 2.0}, "festival"),
         ("unrest", {"disturbance": 4.0, "vandalism": 2.0}, "protest"),
@@ -200,7 +211,7 @@ def historic_scenarios(now: datetime, days: int, rng: np.random.Generator) -> li
         ents = [{"id": f"VEH-H{k:02d}{j}", "kind": "vehicle"} for j in range(2)] + [{"id": f"GRP-H{k:02d}", "kind": "group"}]
         event = None
         if ev_kind and rng.random() < 0.7:
-            r, c = area.cells[int(rng.integers(len(area.cells)))]
+            r, c = area.cam
             event = {"id": f"EVT-H{k:02d}", "name": f"{area.name} {ev_kind}", "kind": ev_kind, "area_id": area.id,
                      "cell": (r, c), "start": start.isoformat(), "end": (start + dur).isoformat(), "expected_crowd": int(rng.integers(1000, 6000))}
         out.append(Scenario(f"hist-{name}-{k}", area.id, start, start + dur, float(rng.uniform(2.0, 3.5)), boost,
@@ -208,15 +219,15 @@ def historic_scenarios(now: datetime, days: int, rng: np.random.Generator) -> li
     return out
 
 
-def generate_history_full(days: int = 28, now: datetime | None = None, seed: int = 7, with_truth: bool = False) -> dict:
+def generate_history_full(days: int = 28, now: datetime | None = None, seed: int | None = 7, with_truth: bool = False) -> dict:
     """Backfill for the last `days` days ending at `now`: incidents, events, crowd readings, news
     posts and (for evaluation only) the scenarios that were planted."""
     from app.simulator.news import generate_news_hour
 
     now = (now or datetime.now(timezone.utc)).replace(minute=0, second=0, microsecond=0)
     rng = np.random.default_rng(seed)
-    news_rng = np.random.default_rng(seed + 1000)  # separate stream: adding news doesn't change incidents
-    scen = default_scenarios(now) + historic_scenarios(now, days, rng)
+    news_rng = np.random.default_rng(None if seed is None else seed + 1000)  # separate stream: adding news doesn't change incidents
+    scen = default_scenarios(now, rng) + historic_scenarios(now, days, rng)
     incidents, crowd, news = [], [], []
     t = now - timedelta(days=days)
     while t < now:
